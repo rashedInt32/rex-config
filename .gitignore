@@ -1,0 +1,13 @@
+.DS_Store
+
+# Dated backups I take before an edit. They stay on disk, not in git.
+*.bak-*
+*.bak
+
+# Copies of the app's preferences. They hold window state and other
+# machine-local data, not config.
+*.plist
+*.plist.*
+
+# Built from bin/rex-summon.swift.
+bin/rex-summon

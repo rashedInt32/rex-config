@@ -1,0 +1,40 @@
+#!/bin/sh
+# Start ~/.config/rex/events.lua as a long-running `rex do --all` script.
+# init.lua runs this (detached) every time it loads, so a server start or a
+# `rex config reload` replaces the old copy: there is only ever one, and it
+# always runs the current events.lua.
+#
+# usage: rex-events [SERVER]   SERVER defaults to the local Rex server.
+set -u
+server=${1:-}
+dir=$(cd "$(dirname "$0")/.." && pwd)
+state=${XDG_CACHE_HOME:-$HOME/.cache}/rex-events
+mkdir -p "$state"
+tag=$(printf '%s' "${server:-default}" | cksum | cut -d' ' -f1)
+pidfile=$state/$tag.pid
+log=$state/$tag.log
+rex="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+[ -x "$rex" ] || rex=$(command -v rex) || exit 1
+
+# Replace the copy an earlier load started, but only if it is really ours:
+# this launcher still waiting, or the rex do it became.
+if [ -f "$pidfile" ]; then
+  old=$(cat "$pidfile")
+  if [ -n "$old" ] && ps -p "$old" -o command= 2>/dev/null | grep -Eq 'rex-events|events\.lua'; then
+    kill "$old" 2>/dev/null
+  fi
+fi
+echo $$ > "$pidfile"
+
+set -- --autostart=false
+[ -n "$server" ] && set -- "$@" -S "$server"
+
+# At server start the socket may not answer yet. Wait up to 60 s.
+i=0
+until "$rex" "$@" server status >/dev/null 2>&1; do
+  i=$((i + 1)); [ "$i" -ge 60 ] && exit 1
+  sleep 1
+done
+
+exec >"$log" 2>&1
+exec "$rex" "$@" do "$dir/events.lua" --all

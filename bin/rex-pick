@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# rex-pick — run a sluice picker inside a Rex floating layer, then open the
+# result as a Rex session. Same list and names as sluice, so `C-a s`, `C-a g`
+# and `C-a y` land on the same projects in both.
+#
+#   rex-pick <sessionizer|worktree|claude-here> <client-id> [standalone]
+#
+# The pickers print "<session>\t<dir>", or "<session>\t<dir>\t<command>". An
+# existing Rex session with that label is reused; otherwise one is created in
+# <dir>, running <command> when there is one. Switching the app to it
+# needs Remote Control on (Rex Settings > Rex Server).
+#
+# "standalone" means init.lua had no session to float over and started this
+# picker as a session of its own. That session is destroyed on exit, since
+# Rex keeps a session alive after its last window closes.
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+picker=$1 client=$2 mode=${3:-}
+rex=${REX_BIN:-rex}
+command -v "$rex" >/dev/null 2>&1 ||
+  rex="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+
+# Rex server 0.1.0-preview.23 stopped setting REX_SESSION in new terminals.
+# Ask the server which session holds REX_BLOCK instead (~20 ms). Exported so
+# rex-sessions, which runs under this script, gets it too.
+if [[ -z ${REX_SESSION:-} && -n ${REX_BLOCK:-} ]]; then
+  REX_SESSION=$("$rex" whoami --json 2>/dev/null | jq -r '.session_id // empty')
+  export REX_SESSION
+fi
+
+if [[ $mode == standalone && -n ${REX_SESSION:-} ]]; then
+  trap '"$rex" api call session.destroy "{\"session_id\":\"$REX_SESSION\"}" >/dev/null 2>&1' EXIT
+fi
+
+# Record the size the app gives this layer, so init.lua can start the next
+# layer in this window shape at that size and fzf draws once instead of
+# twice. It runs in the background, after the app has sized the terminal, and
+# only rewrites the file when the size is new.
+if [[ -n ${REX_PICK_SHAPE:-} && -n ${REX_BLOCK:-} && $mode != standalone ]]; then
+  (
+    trap '' HUP
+    sleep 0.3
+    size=$("$rex" block call ${REX_SESSION:+-s "$REX_SESSION"} -b "$REX_BLOCK" size 2>/dev/null |
+      jq -r '"\(.columns) \(.rows) \(.cell_width_px) \(.cell_height_px)"')
+    [[ $size =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ ]] || exit 0
+    cache=$HOME/.cache/rex-pick/sizes
+    grep -qxF "$REX_PICK_SHAPE $size" "$cache" 2>/dev/null && exit 0
+    mkdir -p "${cache%/*}"
+    { awk -v k="$REX_PICK_SHAPE" '$1 != k' "$cache" 2>/dev/null; echo "$REX_PICK_SHAPE $size"; } >"$cache.$$" &&
+      mv "$cache.$$" "$cache"
+  ) >/dev/null 2>&1 &
+fi
+
+# fzf draws on the layer's own background, which Rex paints opaque. A card
+# colour of our own made the panel turn from Rex's background to the card's
+# when the list arrived, a second visible change. fzf keeps its accent colours.
+# --no-clear keeps fzf's last frame up until the layer closes. Without it the
+# empty card flashed between fzf exiting and the layer going away.
+export FZF_DEFAULT_OPTS="${FZF_DEFAULT_OPTS:+$FZF_DEFAULT_OPTS }--no-clear --layout=reverse --border=rounded --padding=0,1 \
+--color=bg+:#1d3b53,gutter:-1,border:#5f7e97,prompt:#82aaff,pointer:#c792ea,hl:#addb67,hl+:#addb67,fg:#94a4b6,fg+:#d6deeb,info:#575656"
+# The sluice pickers read $SLUICE, the sluice binary, as "the caller swaps the
+# picker away": they keep fzf's last frame and leave it before printing an
+# error. That is what happens here too.
+sluice_bin=$(command -v sluice) && export SLUICE=$sluice_bin
+
+# rex-sessions lists Rex sessions; the throwaway standalone one stays off it.
+[[ $mode == standalone ]] && export SLUICE_REX_HIDE=${REX_SESSION:-}
+
+pick=$("$HOME/.config/sluice/bin/$picker") || exit 0
+if [[ $picker == rex-sessions ]]; then
+  # It prints a session id, not "<session>\t<dir>": switch straight to it.
+  id=$pick
+  [[ $id == session:* ]] || exit 0
+  name=$("$rex" ls --json | jq -r --arg i "$id" '.sessions[] | select(.session_id == $i) | .label')
+else
+  IFS=$'\t' read -r name dir cmd <<<"$pick"
+  [[ -z "$name" || ! -d "$dir" ]] && exit 0
+
+  id=$("$rex" ls --json | jq -r --arg l "$name" '.sessions[] | select(.label == $l) | .session_id' | head -1)
+  if [[ -z "$id" ]]; then
+    # cmd is a plain command line such as "claude", split on spaces like sluice does.
+    id=$("$rex" new "$name" --cwd "$dir" --json ${cmd:+-- $cmd} | jq -r '.session_id // .session.session_id // empty')
+  fi
+fi
+# fzf's last frame is still on screen (--no-clear), so clear it before a message.
+[[ -z "$id" ]] && { printf '\e[H\e[2J'; echo "rex-pick: could not create session $name" >&2; sleep 2; exit 1; }
+
+if ! "$rex" -C "$client" do session.select session_id="$id" >/dev/null 2>&1; then
+  printf '\e[H\e[2J'
+  echo "Session '$name' is ready. Switch with C-a w."
+  echo "Turn on Remote Control (Settings > Rex Server) to switch automatically."
+  sleep 3
+fi
