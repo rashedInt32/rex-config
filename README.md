@@ -87,8 +87,10 @@ means shift, so `prefix+T` is `ctrl+a`, then `shift+t`.
 
 `prefix+s`, `g`, `f` and `w` are Lua actions that show their list in Rex's
 command palette. It opens fully drawn, faster than a terminal picker can start.
-They name sessions exactly like my sluice scripts do, so one project is one
-session name in both tools.
+They name sessions like my sluice scripts do, so one project is one session in
+both tools. Rex shows the name in CAPS with spaces: `full-stack-effect` is
+`FULL STACK EFFECT` in the sidebar. The pickers find a session in either
+spelling.
 
 ### Resume rules
 

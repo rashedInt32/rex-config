@@ -75,10 +75,19 @@ else
   IFS=$'\t' read -r name dir cmd <<<"$pick"
   [[ -z "$name" || ! -d "$dir" ]] && exit 0
 
-  id=$("$rex" ls --json | jq -r --arg l "$name" '.sessions[] | select(.label == $l) | .session_id' | head -1)
+  # Labels show in CAPS with spaces ("FULL STACK EFFECT") while the pickers
+  # print the sluice name ("full-stack-effect"). Like label_key in init.lua,
+  # fold both to one key. An exact match wins over a loose one.
+  id=$("$rex" ls --json | jq -r --arg l "$name" '
+    def key: ascii_downcase | gsub("[[:space:][:punct:]]+"; "_") | sub("^_"; "") | sub("_$"; "");
+    ($l | key) as $k
+    | ([.sessions[] | select(.label == $l)] + [.sessions[] | select((.label // "" | key) == $k)])
+    | .[0].session_id // empty')
   if [[ -z "$id" ]]; then
+    # The label a new session gets, as display_label in init.lua writes it.
+    label=$(jq -rn --arg l "$name" '$l | gsub("[\\s_-]+"; " ") | sub("^ "; "") | sub(" $"; "") | ascii_upcase')
     # cmd is a plain command line such as "claude", split on spaces like sluice does.
-    id=$("$rex" new "$name" --cwd "$dir" --json ${cmd:+-- $cmd} | jq -r '.session_id // .session.session_id // empty')
+    id=$("$rex" new "${label:-$name}" --cwd "$dir" --json ${cmd:+-- $cmd} | jq -r '.session_id // .session.session_id // empty')
   fi
 fi
 # fzf's last frame is still on screen (--no-clear), so clear it before a message.

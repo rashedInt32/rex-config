@@ -291,21 +291,40 @@ local function cksum(s)
   return r and r.ok and r.stdout:match("^(%d+)") or "0"
 end
 
--- Switch the app to the session labelled name. When no session has that
--- label, create it first, in dir, running command if there is one.
+-- I like session labels in CAPS with spaces in the sidebar: "FULL STACK
+-- EFFECT". The pickers still build a name the sluice way: "full-stack-effect",
+-- "_claude". label_key folds every spelling of a name into one key, so a
+-- session is found whatever its case, and whether it has spaces, hyphens or
+-- underscores.
+local function label_key(label)
+  local key = (label or ""):lower():gsub("[%s%p]+", "_")
+  return (key:gsub("^_", ""):gsub("_$", ""))
+end
+
+-- A sluice name as the sidebar shows it: "_claude" becomes "CLAUDE".
+local function display_label(name)
+  local label = name:gsub("[%s_%-]+", " "):gsub("^ ", ""):gsub(" $", ""):upper()
+  return label ~= "" and label or name
+end
+
+-- Switch the app to the session named name. The label can be in either
+-- spelling, see label_key. An exact match wins over a loose one. When no
+-- session matches, create it first, in dir, running command if there is one.
 local function open_session(name, dir, command)
   local r, err = rex.call("session.list")
   if r == nil then error(err, 0) end
   local id
+  local key = label_key(name)
   for _, s in ipairs(r.sessions) do
     if s.label == name then id = s.session_id break end
+    if id == nil and label_key(s.label) == key then id = s.session_id end
   end
   if id == nil then
     -- A command runs through a login shell, which skips ~/.zshrc, where
     -- ~/.local/bin (claude) joins PATH. interactive reads it, as `rex new
     -- --interactive` does, so the command finds what your terminals find.
     local s, serr = rex.call("session.create", {
-      label = name,
+      label = display_label(name),
       initial_windows = { { layout = { block = {
         flavor = "com.superlogical.terminal.shell",
         options = { cwd = dir, command = command, interactive = command ~= nil or nil },
@@ -326,7 +345,8 @@ local function pick(spec, fzf, ctx, args)
 end
 
 -- prefix+s: the projects from `sluice projects`, named the way
--- ~/.config/sluice/bin/sessionizer names them.
+-- ~/.config/sluice/bin/sessionizer names them. open_session shows that name
+-- in CAPS and finds it again in either spelling.
 local function project_session_name(dir)
   local worktrees = home .. "/.worktrees/"
   local name
