@@ -41,6 +41,7 @@ means shift, so `prefix+T` is `ctrl+a`, then `shift+t`.
 | `cmd+t`, `prefix+c` | New tab in this session. |
 | `prefix+n`, `prefix+p` | Next and previous tab of this session only, wrapping. |
 | `prefix+w` | List this session's tabs and go to the one I pick. |
+| `prefix+,` | Rename this tab. |
 | `prefix+shift+1` … `9` | Go to a tab by number. |
 
 ### Panes
@@ -54,6 +55,7 @@ means shift, so `prefix+T` is `ctrl+a`, then `shift+t`.
 | `prefix+shift+arrow` | Swap the pane with its neighbour on that side. |
 | `prefix+x` | Close the pane. |
 | `prefix+r` | Resize mode: `h/j/k/l` or arrows resize, shift for bigger steps, `=` balances, `enter` or `escape` leaves. |
+| `prefix+m` | Move mode: `h/j/k/l` or arrows move the pane to that side, `enter` or `escape` leaves. |
 
 ### App and look
 

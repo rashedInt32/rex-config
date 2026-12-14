@@ -796,6 +796,23 @@ end
 rex.bind("resize/=", "pane.balance")
 rex.bind("resize/enter", "client.mode.exit")
 
+-- Move mode ---------------------------------------------------------------------
+-- prefix+m turns on a mode where plain keys move the focused pane around the
+-- tab, the same way prefix+r resizes it. I'd rather keep my fingers on h j k l
+-- than reach for the arrows, and prefix+shift+h/j/k/l were already taken.
+--
+--   h j k l, or the arrows   move the pane to that side
+--   enter or escape          leave the mode
+--
+-- Exclusive, like resize mode, so a stray key can't type into a program.
+rex.mode("move", { exclusive = true })
+rex.bind("ctrl+a>m", "client.mode.enter", { name = "move" })
+for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right",
+                        left = "left", down = "down", up = "up", right = "right" }) do
+  rex.bind("move/" .. key, "pane.move", { direction = dir })
+end
+rex.bind("move/enter", "client.mode.exit")
+
 -- Projects and sessions -----------------------------------------------------------
 
 -- prefix+s: pick a project folder and open it as a session. A project that
@@ -880,6 +897,10 @@ rex.bind("ctrl+a>c", "client.tab.new")
 -- named shows the program it runs. Action: windows.
 rex.bind("ctrl+a>w", "windows")
 
+-- prefix+,: rename this tab. Same key as tmux rename-window. prefix+r was
+-- already resize mode, so the tmux key it is. Rex asks for the new name.
+rex.bind("ctrl+a>,", "client.tab.rename")
+
 -- prefix+n and prefix+p: next and previous tab of THIS session. At the last
 -- tab it wraps to the first, like tmux next-window.
 --
@@ -937,6 +958,7 @@ rex.bind("ctrl+-", "pane.split", { direction = "down" })
 rex.bind("ctrl+=", "pane.split", { direction = "right" })
 
 -- prefix+shift+arrow: swap the focused pane with its neighbour on that side.
+-- One move per prefix. For several moves in a row, or h j k l, use prefix+m.
 for _, dir in ipairs({ "left", "down", "up", "right" }) do
   rex.bind("ctrl+a>shift+" .. dir, "pane.move", { direction = dir })
 end
