@@ -95,6 +95,16 @@ rex.bind("cmd+l", "pane.focus", { direction = "right" })
 rex.bind("cmd+j", "pane.focus", { direction = "down" })
 rex.bind("cmd+k", "pane.focus", { direction = "up" })
 
+-- Rex only: inside Rex's own lists, ctrl+j and ctrl+k move the highlight down
+-- and up, like fzf in my sluice pickers. The lists are the command palette,
+-- where all my prefix pickers open, the session switcher, and View Activity.
+-- These keys count only while that list is open, so ctrl+j and ctrl+k still
+-- move between panes everywhere else.
+for _, list in ipairs({ "palette", "switcher", "activity" }) do
+  rex.bind(list .. "/ctrl+j", "client.list.next")
+  rex.bind(list .. "/ctrl+k", "client.list.previous")
+end
+
 -- Split the focused pane. The new pane opens on the side the letter points
 -- to: h puts it on the left, j below, k above, l on the right.
 rex.bind("ctrl+shift+h", "pane.split", { direction = "left" })

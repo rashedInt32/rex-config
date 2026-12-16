@@ -69,6 +69,7 @@ means shift, so `prefix+T` is `ctrl+a`, then `shift+t`.
 | `cmd+shift+r` | Reload this config. |
 | `cmd+,`, `prefix+S` | Settings. |
 | `prefix+?` | Command palette. |
+| `ctrl+j`, `ctrl+k` in a list | Move the highlight down and up in the command palette, the session switcher and View Activity, like fzf. Outside those lists they still move between panes. |
 | `prefix+N` | New window. |
 | `prefix+d` | Close the window. |
 | `prefix`, then `ctrl+a` | Send a real `ctrl+a` to the program in the pane. |
