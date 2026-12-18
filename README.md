@@ -80,8 +80,6 @@ means shift, so `prefix+T` is `ctrl+a`, then `shift+t`.
 | File | What it is |
 | --- | --- |
 | `init.lua` | The keys, my own actions, and the resume rules. |
-| `events.lua` | A script that runs all the time. It shows a macOS notification when a program in a pane starts a local server, with its URL. |
-| `bin/rex-events` | Starts `events.lua`. `init.lua` runs it on every load, and it replaces the copy that was running, so there is only ever one. |
 | `bin/rex-pick` | Runs a sluice picker in fzf inside a floating pane. The pickers in `init.lua` use Rex's own palette and only fall back to this. |
 | `bin/rex-summon.swift` | A small tool for a global hotkey: show Rex, or hide it when a Rex window is in front. |
 | `themes/` | My dark themes, in Ghostty's theme format. |
@@ -160,7 +158,7 @@ rely on one.
   `~/.zshrc`. Set `interactive = true` in the terminal options, or the command
   may not be on `PATH`.
 - `init.lua` has no timers. `rex.after` and `rex.every` only exist in scripts
-  run with `rex do`. That is why `events.lua` is its own long-running script.
+  run with `rex do`. Anything on a timer needs its own long-running script.
 - `rex.on` in `init.lua` never fires. Event handlers also belong in a
   `rex do … --all` script.
 - In such a script, `session.view` at the top level fails with a 409. Call it

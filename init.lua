@@ -739,11 +739,6 @@ rex.action{
   end,
 }
 
--- Event script (events.lua): a macOS notification when a pane starts a local
--- server. Runs as its own `rex do --all` process; each load replaces the
--- running copy, so there is only ever one. Added 2026-12-04.
-rex.exec.start({ os.getenv("HOME") .. "/.config/rex/bin/rex-events" }, { detach = true })
-
 -- Two settings on keys. Rex keeps its look in the app's preferences, not in
 -- this file, so each action reads the current value with `defaults read` and
 -- asks the app to set the other one. Both have titles, so they also show in
