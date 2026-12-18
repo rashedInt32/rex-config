@@ -589,9 +589,20 @@ rex.action{
   end,
 }
 
+-- The title the pane's program set. Claude Code puts its session name there
+-- (its own topic, or what /rename set), and zsh puts the running command, like
+-- "pnpm dev" or "nvim .". Empty when the pane has no title.
+local function pane_title(session_id, block_id)
+  local t = block_id and rex.call("block.method", {
+    session_id = session_id, block_id = block_id, method = "title" })
+  local s = type(t) == "table" and type(t.title) == "string" and t.title or ""
+  return (s:gsub("%c", "_"))
+end
+
 -- prefix+w: this session's tabs, like tmux's prefix+w. Rex calls a tab a
--- window. A tab nobody named is labelled "Window <8 hex digits>", so it shows
--- what its focused pane runs instead.
+-- window. Each row shows the focused pane's title, so four Claude tabs read as
+-- four session names instead of four "claude". The program and folder go on
+-- the second line. A tab I named with prefix+, shows that name first.
 local function window_items(session_id)
   -- Attaching lets us read the session's view and its panes.
   local a, aerr = rex.call("session.attach_all", { event_scope = "session" })
@@ -603,11 +614,15 @@ local function window_items(session_id)
     local proc = w.focused_block_id and rex.call("block.method", {
       session_id = session_id, block_id = w.focused_block_id, method = "process" })
     local program, cwd = pane_program(proc)
+    program = program:gsub("%c", "_")
+    local title = pane_title(session_id, w.focused_block_id)
+    local name = title ~= "" and title or program
+    -- A tab nobody named is labelled "Window <8 hex digits>".
     local label = (w.label or ""):gsub("%c", "_")
     if label == "" or label:match("^Window %x%x%x%x%x%x%x%x$") then
-      label = program ~= "" and program or label
+      label = name ~= "" and name or label
     else
-      label = label .. "  " .. program
+      label = label .. "  " .. name
     end
     local panes = 0
     for _, layer in ipairs(w.layers or {}) do panes = panes + #(layer.blocks or {}) end
@@ -617,7 +632,7 @@ local function window_items(session_id)
     items[#items + 1] = {
       id       = w.window_id,
       title    = (i <= 9 and (i .. "  ") or "") .. (label:gsub("%c", "_")),
-      subtitle = (tilde(cwd):gsub("%c", "_")),
+      subtitle = (program ~= "" and (program .. "  ") or "") .. (tilde(cwd):gsub("%c", "_")),
       detail   = #detail > 0 and table.concat(detail, " · ") or nil,
       icon     = "terminal",
     }
@@ -903,8 +918,8 @@ rex.bind("ctrl+a>u", "client.sidebar.activity.toggle")
 -- prefix+c: new tab in this session. Same as cmd+t in section 2.
 rex.bind("ctrl+a>c", "client.tab.new")
 
--- prefix+w: list this session's tabs and go to the one I pick. A tab nobody
--- named shows the program it runs. Action: windows.
+-- prefix+w: list this session's tabs and go to the one I pick. Each tab shows
+-- its pane's title, so a Claude tab shows its session name. Action: windows.
 rex.bind("ctrl+a>w", "windows")
 
 -- prefix+,: rename this tab. Same key as tmux rename-window. prefix+r was
